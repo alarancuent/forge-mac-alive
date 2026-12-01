@@ -1,0 +1,39 @@
+# The outside watcher of the forge Mac (forge-core tools/mac-watch/public-repo; owner rulings
+# R32-D72, R32-D73). COPY this file into the PUBLIC repo at .github/workflows/; it does nothing
+# inside forge-core (GitHub runs only the root .github/workflows of a repository).
+#
+# Every 30 minutes: read alive/mac.json (the Mac commits it every 5 minutes), send ONE Telegram
+# message when it is more than 15 minutes old and one when it recovers. Actions minutes are
+# free in a public repository. GitHub may start a scheduled run late, and disables schedules in
+# a repository with no activity for 60 days: the Mac's commits are that activity.
+name: mac-alive-watch
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-alive-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout: watch.py
+          sparse-checkout-cone-mode: false
+      - name: Is the Mac alive?
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STALE_AFTER_MINUTES: "15"
+        run: python3 watch.py
